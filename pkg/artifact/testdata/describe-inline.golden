@@ -1,0 +1,16 @@
+Name:         source
+Type:         content
+Produced by:  git-clone (TaskRun: build-and-test-pb4n4-git-clone)
+Subject:      No
+Backend:      inline
+Size:         134 B
+Content Type: text/plain
+
+Values:
+  Digest:     sha256:02e1e53cb18fea19698bdc6c2cd4381bb0b1a046
+  Location:   H4sIAAAA...
+
+Consumed by:
+  - build-image (input: source)
+
+Referrers:  (use 'tkn artifact referrers' to list)

@@ -22,6 +22,12 @@ import (
 
 	"github.com/tektoncd/cli/pkg/cmd"
 	"github.com/tektoncd/cli/pkg/test"
+	cb "github.com/tektoncd/cli/pkg/test/builder"
+	testDynamic "github.com/tektoncd/cli/pkg/test/dynamic"
+	v1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
+	pipelinetest "github.com/tektoncd/pipeline/test"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // TestArtifactDescribeHelp verifies the rendered help: the description,
@@ -65,14 +71,81 @@ func TestArtifactDescribeValidation(t *testing.T) {
 	assert.ErrorContains(t, err, "mutually exclusive")
 }
 
-// TestArtifactDescribeNotImplemented pins the staged rollout: the command
-// surface is final, the assembly lands with the follow-up commits. Update
-// this test when the renderer lands.
-func TestArtifactDescribeNotImplemented(t *testing.T) {
-	p := &test.Params{}
-	root := cmd.Root(p)
+// TestArtifactDescribePipelineRun is the end-to-end command test: a seeded
+// PipelineRun with one inline content artifact (produced by git-clone,
+// consumed by build-image) renders the story's output.
+func TestArtifactDescribePipelineRun(t *testing.T) {
+	const sha = "02e1e53cb18fea19698bdc6c2cd4381bb0b1a046"
 
-	_, err := test.ExecuteCommand(root, "artifact", "describe", "source",
-		"--pipelinerun", "build-and-test-pb4n4")
-	assert.ErrorContains(t, err, "not implemented")
+	data := pipelinetest.Data{
+		Namespaces: []*corev1.Namespace{{ObjectMeta: metav1.ObjectMeta{Name: "ns"}}},
+		PipelineRuns: []*v1.PipelineRun{{
+			ObjectMeta: metav1.ObjectMeta{Name: "build-and-test-pb4n4", Namespace: "ns"},
+			Status: v1.PipelineRunStatus{PipelineRunStatusFields: v1.PipelineRunStatusFields{
+				PipelineSpec: &v1.PipelineSpec{
+					Tasks: []v1.PipelineTask{{
+						Name: "git-clone",
+						TaskSpec: &v1.EmbeddedTask{TaskSpec: v1.TaskSpec{
+							Artifacts: &v1.ArtifactDeclarations{
+								Outputs: []v1.ArtifactDeclaration{{Name: "source", Type: v1.ArtifactTypeContent, MediaType: "text/plain"}},
+							},
+						}},
+					}},
+				},
+				ChildReferences: []v1.ChildStatusReference{
+					{Name: "build-and-test-pb4n4-git-clone", PipelineTaskName: "git-clone", Kind: "TaskRun"},
+					{Name: "build-and-test-pb4n4-build-image", PipelineTaskName: "build-image", Kind: "TaskRun"},
+				},
+				Artifacts: &v1.PipelineRunArtifacts{
+					Outputs: []v1.Artifact{{Name: "source", Values: []v1.ArtifactValue{{
+						Digest: map[v1.Algorithm]string{"sha256": sha},
+						Inline: "H4sIAAAA...",
+						Size:   134,
+					}}}},
+				},
+			}},
+		}},
+		TaskRuns: []*v1.TaskRun{
+			{
+				ObjectMeta: metav1.ObjectMeta{Name: "build-and-test-pb4n4-git-clone", Namespace: "ns",
+					Labels: map[string]string{"tekton.dev/pipelineRun": "build-and-test-pb4n4", "tekton.dev/pipelineTask": "git-clone"}},
+				Status: v1.TaskRunStatus{TaskRunStatusFields: v1.TaskRunStatusFields{
+					Artifacts: &v1.Artifacts{Outputs: []v1.Artifact{{Name: "source", Values: []v1.ArtifactValue{{
+						Digest: map[v1.Algorithm]string{"sha256": sha},
+						Inline: "H4sIAAAA...",
+						Size:   134,
+					}}}}},
+				}},
+			},
+			{
+				ObjectMeta: metav1.ObjectMeta{Name: "build-and-test-pb4n4-build-image", Namespace: "ns",
+					Labels: map[string]string{"tekton.dev/pipelineRun": "build-and-test-pb4n4", "tekton.dev/pipelineTask": "build-image"}},
+				Status: v1.TaskRunStatus{TaskRunStatusFields: v1.TaskRunStatusFields{
+					Artifacts: &v1.Artifacts{Inputs: []v1.Artifact{{Name: "source", Values: []v1.ArtifactValue{{
+						Digest: map[v1.Algorithm]string{"sha256": sha},
+						Inline: "H4sIAAAA...",
+						Size:   134,
+					}}}}},
+				}},
+			},
+		},
+	}
+	// the dynamic client (what the assembly walks) needs unstructured
+	// copies of every object in addition to the informer data
+	tdc := testDynamic.Options{}
+	dynamic, err := tdc.Client(
+		cb.UnstructuredPR(data.PipelineRuns[0], "v1"),
+		cb.UnstructuredTR(data.TaskRuns[0], "v1"),
+		cb.UnstructuredTR(data.TaskRuns[1], "v1"),
+	)
+	assert.NilError(t, err)
+	cs, _ := test.SeedTestData(t, data)
+	cs.Pipeline.Resources = cb.APIResourceList("v1", []string{"pipelinerun", "taskrun", "task"})
+	p := &test.Params{Tekton: cs.Pipeline, Kube: cs.Kube, Dynamic: dynamic}
+
+	root := cmd.Root(p)
+	out, err := test.ExecuteCommand(root, "artifact", "describe", "source",
+		"--pipelinerun", "build-and-test-pb4n4", "-n", "ns")
+	assert.NilError(t, err)
+	golden.Assert(t, out, "describe-pipelinerun.golden")
 }

@@ -15,10 +15,10 @@
 package artifact
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
+	"github.com/tektoncd/cli/pkg/artifact"
 	"github.com/tektoncd/cli/pkg/cli"
 )
 
@@ -29,11 +29,6 @@ type describeOptions struct {
 	pipelineRunName string
 	taskRunName     string
 }
-
-// errDescribeNotImplemented marks the staged rollout: the command surface
-// is final but the data assembly and rendering land with the follow-up
-// commits. Tests assert this error until then.
-var errDescribeNotImplemented = errors.New("artifact describe is not implemented yet")
 
 // describeCommand shows the details of one artifact.
 //
@@ -99,10 +94,36 @@ Describe every artifact named source in a namespace:
 	return c
 }
 
-// run assembles and prints the artifact details.
-// The data assembly (PipelineRun/TaskRun status walk) and the renderer
-// land with the follow-up commits.
+// run assembles and prints the artifact details: the scope flags pick
+// the assembly mode (one PipelineRun, one TaskRun, or the namespace
+// fan-out) and the renderer prints the blocks.
 func (o *describeOptions) run(cmd *cobra.Command) error {
-	_ = cmd
-	return errDescribeNotImplemented
+	out := cmd.OutOrStdout()
+
+	clis, err := o.params.Clients()
+	if err != nil {
+		return err
+	}
+	ns := o.params.Namespace()
+
+	switch {
+	case o.pipelineRunName != "":
+		d, err := artifact.DescribePipelineRun(clis, ns, o.pipelineRunName, o.name)
+		if err != nil {
+			return err
+		}
+		return artifact.PrintDetails(out, d)
+	case o.taskRunName != "":
+		d, err := artifact.DescribeTaskRun(clis, ns, o.taskRunName, o.name)
+		if err != nil {
+			return err
+		}
+		return artifact.PrintDetails(out, d)
+	default:
+		details, err := artifact.DescribeNamespace(clis, ns, o.name)
+		if err != nil {
+			return err
+		}
+		return artifact.PrintDetailsList(out, details)
+	}
 }
