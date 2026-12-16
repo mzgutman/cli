@@ -530,7 +530,7 @@ github.com/stretchr/testify/internal/spew
 # github.com/subosito/gotenv v1.6.0
 ## explicit; go 1.18
 github.com/subosito/gotenv
-# github.com/tektoncd/pipeline v1.19.0
+# github.com/tektoncd/pipeline v1.19.0 => github.com/vdemeester/tektoncd-pipeline v0.10.1-0.20261215160954-3c2a620889fb
 ## explicit; go 1.27.3
 github.com/tektoncd/pipeline/internal/artifactref
 github.com/tektoncd/pipeline/internal/substitution
@@ -1160,7 +1160,7 @@ k8s.io/api/storage/v1alpha1
 k8s.io/api/storage/v1beta1
 k8s.io/api/storagemigration/v1
 k8s.io/api/storagemigration/v1beta1
-# k8s.io/apiextensions-apiserver v0.35.10
+# k8s.io/apiextensions-apiserver v0.35.11
 ## explicit; go 1.25.0
 k8s.io/apiextensions-apiserver/pkg/apis/apiextensions
 k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1
@@ -1828,3 +1828,4 @@ sigs.k8s.io/structured-merge-diff/v6/value
 ## explicit; go 1.22
 sigs.k8s.io/yaml
 # github.com/alibabacloud-go/cr-20160607 => github.com/vdemeester/cr-20160607 v1.0.1
+# github.com/tektoncd/pipeline => github.com/vdemeester/tektoncd-pipeline v0.10.1-0.20261215160954-3c2a620889fb

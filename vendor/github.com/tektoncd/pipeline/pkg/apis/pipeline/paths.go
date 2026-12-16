@@ -32,4 +32,9 @@ const (
 	ScriptDir = "/tekton/scripts"
 
 	ArtifactsDir = "/tekton/artifacts"
+
+	// ArtifactDockerConfigFile is the path where the pod builder writes
+	// OCI registry credentials so the entrypoint can authenticate without
+	// exposing the JSON in CLI arguments.
+	ArtifactDockerConfigFile = ArtifactsDir + "/.docker/config.json"
 )
