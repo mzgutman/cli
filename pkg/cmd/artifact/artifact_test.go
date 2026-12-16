@@ -63,10 +63,12 @@ func (p *failingParams) Clients(_ ...*rest.Config) (*cli.Clients, error) {
 }
 
 // TestArtifactCommandWithoutKubernetesClients is a regression test: the
-// artifact group and its subcommands are help-only stubs, so they must not
-// require client initialization — `tkn artifact` prints its help even on a
-// machine without a kubeconfig (the "kubernetes": "false" annotation skips
-// the pre-run's p.Clients() call, mirroring the bundle precedent).
+// artifact group and its not-yet-implemented subcommands are help-only
+// stubs, so they must not require client initialization — `tkn artifact`
+// prints its help even on a machine without a kubeconfig (the
+// "kubernetes": "false" annotation skips the pre-run's p.Clients() call,
+// mirroring the bundle precedent). describe is implemented and therefore
+// NOT in this list: it initializes clients (see describe_test.go).
 func TestArtifactCommandWithoutKubernetesClients(t *testing.T) {
 	p := &failingParams{Params: &test.Params{}}
 	root := cmd.Root(p)
@@ -75,7 +77,7 @@ func TestArtifactCommandWithoutKubernetesClients(t *testing.T) {
 	assert.NilError(t, err)
 	golden.Assert(t, out, "artifact-command.golden")
 
-	for _, sub := range []string{"list", "describe", "download", "tree"} {
+	for _, sub := range []string{"list", "download", "tree"} {
 		out, err := test.ExecuteCommand(root, "artifact", sub)
 		assert.NilError(t, err)
 		assert.Assert(t, strings.Contains(out, "Usage:"),

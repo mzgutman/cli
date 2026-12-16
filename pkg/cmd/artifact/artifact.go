@@ -29,7 +29,8 @@ import (
 // experimental warning first.
 //
 // The subcommands are registered as minimal stubs carrying their one-line
-// descriptions; their implementation lands with their own stories.
+// descriptions; their implementation lands with their own stories — except
+// describe, which is implemented (SRVKP-15984) and initializes clients.
 func Command(p cli.Params) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "artifact",

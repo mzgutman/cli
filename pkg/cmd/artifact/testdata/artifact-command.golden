@@ -16,7 +16,7 @@ Aliases:
   artifact, tka, artifacts
 
 Available Commands:
-  describe*   Show details of specific artifact (experimental)
+  describe*   Get the details of one artifact (experimental)
   download*   Download artifact content to local path (If OCI use oci compatible tools, if inline just decode) (experimental)
   list*       List artifacts of a TaskRun or PipelineRun (experimental)
   tree*       Show artifact dependency tree across pipeline tasks (experimental)

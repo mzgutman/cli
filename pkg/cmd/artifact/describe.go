@@ -15,27 +15,94 @@
 package artifact
 
 import (
+	"errors"
+	"fmt"
+
 	"github.com/spf13/cobra"
 	"github.com/tektoncd/cli/pkg/cli"
 )
 
-// describeCommand shows the details of a specific artifact.
-// Stub: registers the command with its one-line description so the parent
-// help view matches the design; the implementation lands with its own story.
-func describeCommand(_ cli.Params) *cobra.Command {
-	return &cobra.Command{
-		Use:   "describe",
-		Short: "Show details of specific artifact",
-		// Stub behavior: print this command's help until the implementation
-		// lands with its own story. Being runnable also keeps the command an
-		// "Available Command" in the parent's help view.
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			return cmd.Help()
-		},
+// describeOptions holds the resolved command-line inputs of describe.
+type describeOptions struct {
+	params          cli.Params
+	name            string
+	pipelineRunName string
+	taskRunName     string
+}
+
+// errDescribeNotImplemented marks the staged rollout: the command surface
+// is final but the data assembly and rendering land with the follow-up
+// commits. Tests assert this error until then.
+var errDescribeNotImplemented = errors.New("artifact describe is not implemented yet")
+
+// describeCommand shows the details of one artifact.
+//
+// Selection is explicit: an artifact name plus an optional scope,
+// --pipelinerun or --taskrun (mutually exclusive). Without a scope the
+// command describes every artifact with that name across the PipelineRuns
+// of the namespace — names such as "source" or "test-results" are
+// conventional and normally unique per run.
+func describeCommand(p cli.Params) *cobra.Command {
+	eg := `Describe the source artifact of a PipelineRun:
+
+    tkn artifact describe source --pipelinerun build-and-test-pb4n4
+
+Describe an inline artifact:
+
+    tkn artifact describe test-results --pipelinerun build-and-test-pb4n4
+
+Describe every artifact named source in a namespace:
+
+    tkn artifact describe source -n my-namespace
+`
+	opts := &describeOptions{params: p}
+	c := &cobra.Command{
+		Use:     "describe",
+		Aliases: []string{"desc"},
+		Short:   "Get the details of one artifact",
+		Long: "Get the details of one artifact: name, type, producer, " +
+			"backend, values, consumers and referrers, for both the OCI and " +
+			"the inline storage backend.\n\n" +
+			"The artifact is selected by name. The scope is optional: " +
+			"--pipelinerun or --taskrun narrow the lookup to one run; " +
+			"without a scope every PipelineRun of the namespace that " +
+			"produced an artifact with that name is described.",
+		Example: eg,
+		// Keep validation errors out of the usage dump; the errors are
+		// self-explanatory.
+		SilenceUsage: true,
 		Annotations: map[string]string{
 			"commandType":  "main",
 			"experimental": "",
-			"kubernetes":   "false",
+			// No "kubernetes": "false": describe reads cluster state, so
+			// the pre-run must initialize the clients.
+		},
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 1 {
+				return fmt.Errorf(
+					"accepts one artifact name, e.g. 'tkn artifact describe source --pipelinerun build-and-test-pb4n4'")
+			}
+			opts.name = args[0]
+			if opts.pipelineRunName != "" && opts.taskRunName != "" {
+				return fmt.Errorf("--pipelinerun and --taskrun are mutually exclusive")
+			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return opts.run(cmd)
 		},
 	}
+	c.Flags().StringVar(&opts.pipelineRunName, "pipelinerun", "",
+		"describe the artifact of this PipelineRun")
+	c.Flags().StringVar(&opts.taskRunName, "taskrun", "",
+		"describe the artifact of this TaskRun")
+	return c
+}
+
+// run assembles and prints the artifact details.
+// The data assembly (PipelineRun/TaskRun status walk) and the renderer
+// land with the follow-up commits.
+func (o *describeOptions) run(cmd *cobra.Command) error {
+	_ = cmd
+	return errDescribeNotImplemented
 }
