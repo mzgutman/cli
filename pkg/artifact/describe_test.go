@@ -128,6 +128,11 @@ func buildAndTest(name string) pipelinetest.Data {
 			},
 			{
 				Name: "build-image",
+				Artifacts: &pipelinev1.PipelineTaskArtifacts{
+					Inputs: []pipelinev1.PipelineTaskArtifactBinding{
+						{Name: "source", From: "tasks.git-clone.outputs.source"},
+					},
+				},
 				TaskSpec: &pipelinev1.EmbeddedTask{TaskSpec: pipelinev1.TaskSpec{
 					Artifacts: &pipelinev1.ArtifactDeclarations{
 						Inputs:  []pipelinev1.ArtifactDeclaration{{Name: "source"}},
@@ -684,5 +689,50 @@ func TestDescribePipelineRunFailedRunFallback(t *testing.T) {
 	}
 	if d.DeclaredName != "source" {
 		t.Errorf("declared name: got %q", d.DeclaredName)
+	}
+}
+
+// TestConsumersFromSpec pins the spec-derived consumer resolution: the
+// platform never records artifact inputs in TaskRun status, so the
+// pipeline bindings are the consumption graph.
+func TestConsumersFromSpec(t *testing.T) {
+	pr := &pipelinev1.PipelineRun{
+		Status: pipelinev1.PipelineRunStatus{
+			PipelineRunStatusFields: pipelinev1.PipelineRunStatusFields{
+				PipelineSpec: &pipelinev1.PipelineSpec{
+					Tasks: []pipelinev1.PipelineTask{
+						{Name: "produce"},
+						{
+							Name: "consume",
+							Artifacts: &pipelinev1.PipelineTaskArtifacts{
+								Inputs: []pipelinev1.PipelineTaskArtifactBinding{
+									{Name: "source", From: "tasks.produce.outputs.source"},
+									{Name: "unrelated", From: "tasks.other.outputs.thing"},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+	children := []*childTaskRun{{
+		tr:           &pipelinev1.TaskRun{ObjectMeta: metav1.ObjectMeta{Name: "pr-consume"}},
+		pipelineTask: "consume",
+	}}
+
+	got := consumersFromSpec(pr, "produce", "source", children)
+	if len(got) != 1 {
+		t.Fatalf("expected 1 consumer, got %d", len(got))
+	}
+	if got[0].Task != "consume" || got[0].TaskRun != "pr-consume" || got[0].Input != "source" {
+		t.Errorf("consumer: got %+v", got[0])
+	}
+
+	if consumersFromSpec(nil, "produce", "source", nil) != nil {
+		t.Error("nil pipeline must yield no consumers")
+	}
+	if consumersFromSpec(pr, "", "source", nil) != nil {
+		t.Error("missing producer task must yield no consumers")
 	}
 }

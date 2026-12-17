@@ -146,7 +146,7 @@ func DescribePipelineRun(clis *cli.Clients, ns, prName, name string) (*Details, 
 		d.Task = producer.pipelineTask
 		d.DeclaredName = producer.declaredName(output)
 	}
-	d.Consumers = findConsumers(children, output, d.TaskRun)
+	d.resolveConsumers(children, output, pr)
 	if err := d.fillDeclaration(clis, ns, pr, producer); err != nil {
 		// A declaration that cannot be resolved (e.g. a deleted Task)
 		// degrades the Type/MediaType fields, not the whole describe.
@@ -200,7 +200,7 @@ func DescribeTaskRun(clis *cli.Clients, ns, trName, name string) (*Details, erro
 			d.PipelineRun = pr.Name
 			children, err := childTaskRuns(clis, ns, pr)
 			if err == nil {
-				d.Consumers = findConsumers(children, output, tr.Name)
+				d.resolveConsumers(children, output, pr)
 				pool = artifactPool(pr, children)
 			}
 		}
@@ -293,7 +293,7 @@ func describeFromOutput(clis *cli.Clients, ns string, pr *pipelinev1.PipelineRun
 		d.Task = producer.pipelineTask
 		d.DeclaredName = producer.declaredName(output)
 	}
-	d.Consumers = findConsumers(children, output, d.TaskRun)
+	d.resolveConsumers(children, output, pr)
 	_ = d.fillDeclaration(clis, ns, pr, producer)
 	d.classify()
 	d.fillManifestDetails(clis, ns, serviceAccountOf(children, d.TaskRun), artifactPool(pr, children))
@@ -385,6 +385,58 @@ func findConsumers(children []*childTaskRun, output *pipelinev1.Artifact, produc
 				consumers = append(consumers, Consumer{
 					Task:    child.pipelineTask,
 					TaskRun: child.tr.Name,
+					Input:   input.Name,
+				})
+			}
+		}
+	}
+	return consumers
+}
+
+// resolveConsumers merges the two consumption sources: TaskRun status
+// inputs (recorded when the platform does) and the pipeline spec's
+// artifact bindings. The spec is the reliable source — inputs are only
+// fetched at runtime and are not recorded in TaskRun status — while the
+// status scan stays for forward compatibility.
+func (d *Details) resolveConsumers(children []*childTaskRun, output *pipelinev1.Artifact, pr *pipelinev1.PipelineRun) {
+	consumers := findConsumers(children, output, d.TaskRun)
+	consumers = append(consumers, consumersFromSpec(pr, d.Task, d.DeclaredName, children)...)
+	seen := map[Consumer]bool{}
+	d.Consumers = nil
+	for _, c := range consumers {
+		if !seen[c] {
+			seen[c] = true
+			d.Consumers = append(d.Consumers, c)
+		}
+	}
+}
+
+// consumersFromSpec derives consumers from the pipeline spec's artifact
+// bindings: a task whose input's `from` references the producing task's
+// output consumes the artifact.
+func consumersFromSpec(pr *pipelinev1.PipelineRun, producerPipelineTask, producerArtifact string, children []*childTaskRun) []Consumer {
+	if pr == nil || pr.Status.PipelineSpec == nil || producerPipelineTask == "" || producerArtifact == "" {
+		return nil
+	}
+	origin := "tasks." + producerPipelineTask + ".outputs." + producerArtifact
+	taskRunOf := func(pipelineTask string) string {
+		for _, c := range children {
+			if c.pipelineTask == pipelineTask {
+				return c.tr.Name
+			}
+		}
+		return ""
+	}
+	var consumers []Consumer
+	for _, task := range pr.Status.PipelineSpec.Tasks {
+		if task.Artifacts == nil || task.Name == producerPipelineTask {
+			continue
+		}
+		for _, input := range task.Artifacts.Inputs {
+			if input.From == origin {
+				consumers = append(consumers, Consumer{
+					Task:    task.Name,
+					TaskRun: taskRunOf(task.Name),
 					Input:   input.Name,
 				})
 			}
