@@ -11,4 +11,11 @@ Values:
   Digest:     sha256:c9d3dd749d41a1fae4a8c7e63b9e5d60f1f5aa8b
   Location:   quay.io/repo/source@sha256:c9d3dd749d41a1fae4a8c7e63b9e5d60f1f5aa8b
 
+OCI Manifest Annotations:
+  dev.tekton.artifact/created:     2026-12-15T10:00:00Z
+  dev.tekton.artifact/name:        image
+  dev.tekton.artifact/namespace:   ns
+  dev.tekton.artifact/pipelinerun: build-and-test-pb4n4
+  dev.tekton.artifact/taskrun:     build-and-test-pb4n4-build-image
+
 Referrers:  (use 'tkn artifact referrers' to list)

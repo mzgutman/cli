@@ -19,9 +19,24 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-containerregistry/pkg/authn"
+	pipelinev1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
 	"gotest.tools/v3/golden"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
+
+// stubManifestDetails replaces the manifest fetch for the test's
+// lifetime, keeping the assembly hermetic: nil means no manifest data
+// (degraded output), and every OCI-backed artifact gets the same canned
+// details.
+func stubManifestDetails(t *testing.T, md *ManifestDetails) {
+	t.Helper()
+	orig := fetchManifestDetails
+	t.Cleanup(func() { fetchManifestDetails = orig })
+	fetchManifestDetails = func(pipelinev1.ArtifactValue, authn.Keychain) (*ManifestDetails, error) {
+		return md, nil
+	}
+}
 
 func TestPrintDetailsInline(t *testing.T) {
 	p := seed(t, buildAndTest("build-and-test-pb4n4"))
@@ -40,6 +55,17 @@ func TestPrintDetailsInline(t *testing.T) {
 }
 
 func TestPrintDetailsOCI(t *testing.T) {
+	// the manifest fetch is stubbed so the golden is hermetic; the
+	// canned annotations mirror what the platform records on the manifest
+	stubManifestDetails(t, &ManifestDetails{
+		Annotations: map[string]string{
+			"dev.tekton.artifact/name":        "image",
+			"dev.tekton.artifact/created":     "2026-12-15T10:00:00Z",
+			"dev.tekton.artifact/taskrun":     "build-and-test-pb4n4-build-image",
+			"dev.tekton.artifact/pipelinerun": "build-and-test-pb4n4",
+			"dev.tekton.artifact/namespace":   "ns",
+		},
+	})
 	p := seed(t, buildAndTest("build-and-test-pb4n4"))
 	clis, _ := p.Clients()
 
@@ -53,6 +79,49 @@ func TestPrintDetailsOCI(t *testing.T) {
 		t.Fatalf("print: %v", err)
 	}
 	golden.Assert(t, buf.String(), "describe-oci.golden")
+}
+
+// TestPrintDetailsReferrer renders the referrer shape: an OCI content
+// artifact carrying manifest annotations and attached to the run's
+// subject artifact.
+func TestPrintDetailsReferrer(t *testing.T) {
+	d := &Details{
+		Namespace:   "ns",
+		PipelineRun: "build-and-test-pb4n4",
+		TaskRun:     "build-and-test-pb4n4-build-image",
+		Task:        "build-image",
+		Name:        "provenance",
+		Type:        "content",
+		Backend:     "oci",
+		Size:        113 * 1024,
+		MediaType:   "application/json",
+		Values: []pipelinev1.ArtifactValue{{
+			Ref: &pipelinev1.ArtifactStorageRef{
+				Backend:     "oci",
+				Location:    "quay.io/repo/provenance@sha256:02e1e53cb18fea19698bdc6c2cd4381bb0b1a046",
+				Digest:      "sha256:42bd420cc2f99e68e60005fa7c28fc2f60e4e04ee160d9dd3b98e72fc2954f98",
+				ContentType: "application/json",
+			},
+		}},
+		Annotations: map[string]string{
+			"dev.tekton.artifact/name":        "provenance",
+			"dev.tekton.artifact/created":     "2026-12-15T10:00:00Z",
+			"dev.tekton.artifact/taskrun":     "build-and-test-pb4n4-build-image",
+			"dev.tekton.artifact/pipelinerun": "build-and-test-pb4n4",
+			"dev.tekton.artifact/namespace":   "ns",
+		},
+		Consumers: []Consumer{{Task: "verify", TaskRun: "build-and-test-pb4n4-verify", Input: "provenance"}},
+		AttachedTo: &AttachedRef{
+			Name: "built-image",
+			URI:  "quay.io/repo/app@sha256:c9d3dd749d41a1fae4a8c7e63b9e5d60f1f5aa8b",
+		},
+	}
+
+	var buf bytes.Buffer
+	if err := PrintDetails(&buf, d); err != nil {
+		t.Fatalf("print: %v", err)
+	}
+	golden.Assert(t, buf.String(), "describe-referrer.golden")
 }
 
 // TestPrintDetailsList renders the namespace fan-out: PipelineRun headers

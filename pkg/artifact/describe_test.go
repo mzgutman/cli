@@ -15,9 +15,11 @@
 package artifact
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/tektoncd/cli/pkg/test"
 	cb "github.com/tektoncd/cli/pkg/test/builder"
 	testDynamic "github.com/tektoncd/cli/pkg/test/dynamic"
@@ -257,6 +259,9 @@ func TestDescribePipelineRunInline(t *testing.T) {
 }
 
 func TestDescribePipelineRunOCI(t *testing.T) {
+	// stubbed fetch so the assembly is hermetic; this test asserts the
+	// status-derived fields only
+	stubManifestDetails(t, nil)
 	p := seed(t, buildAndTest("build-and-test-pb4n4"))
 	clis, _ := p.Clients()
 
@@ -468,5 +473,124 @@ func TestDescribeTaskRunNotFound(t *testing.T) {
 	want := `failed to find artifact "image" in taskrun "build-and-test-pb4n4-git-clone"`
 	if err.Error() != want {
 		t.Errorf("error: got %q, want %q", err.Error(), want)
+	}
+}
+
+// TestFillManifestDetails pins the manifest wiring: annotations land on
+// Details, the subject digest resolves to a sibling artifact's name and
+// URI, and a failed fetch degrades only the manifest-derived sections.
+func TestFillManifestDetails(t *testing.T) {
+	p := seed(t, buildAndTest("build-and-test-pb4n4"))
+	clis, _ := p.Clients()
+
+	subjectDigest := "sha256:c9d3dd749d41a1fae4a8c7e63b9e5d60f1f5aa8b"
+	stubManifestDetails(t, &ManifestDetails{
+		Annotations: map[string]string{"dev.tekton.artifact/name": "image"},
+		Subject:     &SubjectRef{Digest: subjectDigest},
+	})
+
+	// the "image" artifact's manifest subject is the digest recorded on
+	// the sibling "source" artifact — wait, no: the subject must match a
+	// value in the pool. buildAndTest's pool contains "source" (digest
+	// 02e1e53...) and "image" (digest c9d3dd7...), so the subject digest
+	// resolves to the "image" artifact itself for this fixture.
+	d, err := DescribePipelineRun(clis, "ns", "build-and-test-pb4n4", "image")
+	if err != nil {
+		t.Fatalf("describe: %v", err)
+	}
+	if got := d.Annotations["dev.tekton.artifact/name"]; got != "image" {
+		t.Errorf("annotations: got %q", got)
+	}
+	if d.AttachedTo == nil {
+		t.Fatal("expected AttachedTo to be resolved")
+	}
+	if d.AttachedTo.Name != "image" || d.AttachedTo.URI == "" {
+		t.Errorf("attached to: got %+v", d.AttachedTo)
+	}
+}
+
+// TestFillManifestDetailsFetchFailure pins the degradation: a failed
+// manifest fetch leaves Annotations and AttachedTo unset, and the
+// status-derived fields intact.
+func TestFillManifestDetailsFetchFailure(t *testing.T) {
+	orig := fetchManifestDetails
+	t.Cleanup(func() { fetchManifestDetails = orig })
+	fetchManifestDetails = func(pipelinev1.ArtifactValue, authn.Keychain) (*ManifestDetails, error) {
+		return nil, fmt.Errorf("registry unreachable")
+	}
+
+	p := seed(t, buildAndTest("build-and-test-pb4n4"))
+	clis, _ := p.Clients()
+
+	d, err := DescribePipelineRun(clis, "ns", "build-and-test-pb4n4", "image")
+	if err != nil {
+		t.Fatalf("describe: %v", err)
+	}
+	if d.Annotations != nil || d.AttachedTo != nil {
+		t.Errorf("expected degraded manifest details, got %+v/%+v", d.Annotations, d.AttachedTo)
+	}
+	if d.Backend != "oci" || d.Type != "reference" {
+		t.Errorf("status-derived fields must survive a fetch failure: %q/%q", d.Backend, d.Type)
+	}
+}
+
+// TestFillManifestDetailsSkippedForInline pins that inline artifacts
+// never trigger a manifest fetch.
+func TestFillManifestDetailsSkippedForInline(t *testing.T) {
+	called := false
+	orig := fetchManifestDetails
+	t.Cleanup(func() { fetchManifestDetails = orig })
+	fetchManifestDetails = func(pipelinev1.ArtifactValue, authn.Keychain) (*ManifestDetails, error) {
+		called = true
+		return nil, nil
+	}
+
+	p := seed(t, buildAndTest("build-and-test-pb4n4"))
+	clis, _ := p.Clients()
+
+	d, err := DescribePipelineRun(clis, "ns", "build-and-test-pb4n4", "source")
+	if err != nil {
+		t.Fatalf("describe: %v", err)
+	}
+	if called {
+		t.Error("inline artifact must not fetch the manifest")
+	}
+	if d.Annotations != nil || d.AttachedTo != nil {
+		t.Errorf("inline artifact carries no manifest metadata: %+v/%+v", d.Annotations, d.AttachedTo)
+	}
+}
+
+func TestResolveSubject(t *testing.T) {
+	subjectDigest := "sha256:c9d3dd749d41a1fae4a8c7e63b9e5d60f1f5aa8b"
+	pool := []*pipelinev1.Artifact{
+		{Name: "built-image", Values: []pipelinev1.ArtifactValue{{
+			Uri:    "quay.io/repo/app@sha256:c9d3dd749d41a1fae4a8c7e63b9e5d60f1f5aa8b",
+			Digest: map[pipelinev1.Algorithm]string{"sha256": "c9d3dd749d41a1fae4a8c7e63b9e5d60f1f5aa8b"},
+		}}},
+		{Name: "unrelated", Values: []pipelinev1.ArtifactValue{{
+			Uri: "quay.io/repo/other@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+		}}},
+	}
+
+	// digest map match
+	got := resolveSubject(subjectDigest, pool)
+	if got.Name != "built-image" || got.URI != "quay.io/repo/app@sha256:c9d3dd749d41a1fae4a8c7e63b9e5d60f1f5aa8b" {
+		t.Errorf("digest map match: got %+v", got)
+	}
+
+	// URI suffix match (reference artifacts carry no digest map)
+	got = resolveSubject(subjectDigest, []*pipelinev1.Artifact{
+		{Name: "built-image", Values: []pipelinev1.ArtifactValue{{
+			Uri: "quay.io/repo/app@sha256:c9d3dd749d41a1fae4a8c7e63b9e5d60f1f5aa8b",
+		}}},
+	})
+	if got.Name != "built-image" || got.URI == "" {
+		t.Errorf("uri match: got %+v", got)
+	}
+
+	// no sibling matches: bare digest fallback
+	got = resolveSubject(subjectDigest, nil)
+	if got.Name != subjectDigest || got.URI != "" {
+		t.Errorf("digest fallback: got %+v", got)
 	}
 }

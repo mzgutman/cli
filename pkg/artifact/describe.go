@@ -18,6 +18,7 @@ package artifact
 
 import (
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 
@@ -63,9 +64,23 @@ type Details struct {
 	// Consumers lists the tasks that consumed this artifact, with the
 	// input name each bound it as.
 	Consumers []Consumer
+	// Annotations are the OCI manifest annotations (dev.tekton.artifact/*),
+	// fetched from the registry for OCI-backed artifacts. A fetch failure
+	// degrades just this section, not the describe.
+	Annotations map[string]string
+	// AttachedTo names the subject this artifact is attached to as a
+	// referrer, resolved from the manifest's subject digest against the
+	// run's artifacts; URI is empty when only the digest is known.
+	AttachedTo *AttachedRef
 	// CreatedAt is the producing PipelineRun's creation time; the
 	// namespace fan-out orders results by it, newest first.
 	CreatedAt metav1.Time
+}
+
+// AttachedRef identifies the subject a referrer artifact is attached to.
+type AttachedRef struct {
+	Name string
+	URI  string
 }
 
 // Consumer identifies one consuming task of an artifact.
@@ -123,6 +138,7 @@ func DescribePipelineRun(clis *cli.Clients, ns, prName, name string) (*Details, 
 		_ = err
 	}
 	d.classify()
+	d.fillManifestDetails(clis, ns, serviceAccountOf(children, d.TaskRun), artifactPool(pr, children))
 	return d, nil
 }
 
@@ -163,17 +179,20 @@ func DescribeTaskRun(clis *cli.Clients, ns, trName, name string) (*Details, erro
 	}
 
 	// Consumers and the parent name come from the owning PipelineRun, if any.
+	var pool []*pipelinev1.Artifact
 	if prName := tr.Labels["tekton.dev/pipelineRun"]; prName != "" {
 		if pr, err := getPipelineRun(clis, ns, prName); err == nil {
 			d.PipelineRun = pr.Name
 			children, err := childTaskRuns(clis, ns, pr)
 			if err == nil {
 				d.Consumers = findConsumers(children, output, tr.Name)
+				pool = artifactPool(pr, children)
 			}
 		}
 	}
 	d.fillTaskSpecDeclaration(tr.Spec.TaskSpec, tr.Spec.TaskRef, ns, clis)
 	d.classify()
+	d.fillManifestDetails(clis, ns, tr.Spec.ServiceAccountName, pool)
 	return d, nil
 }
 
@@ -262,6 +281,7 @@ func describeFromOutput(clis *cli.Clients, ns string, pr *pipelinev1.PipelineRun
 	d.Consumers = findConsumers(children, output, d.TaskRun)
 	_ = d.fillDeclaration(clis, ns, pr, producer)
 	d.classify()
+	d.fillManifestDetails(clis, ns, serviceAccountOf(children, d.TaskRun), artifactPool(pr, children))
 	return d
 }
 
@@ -442,6 +462,99 @@ func (d *Details) classify() {
 			d.Type = "content"
 		}
 	}
+}
+
+// fillManifestDetails fetches the OCI manifest metadata (annotations and
+// the referrer subject) for OCI-backed artifacts, using the local docker
+// credentials and the namespace's pull secrets. A fetch failure degrades
+// the annotations and the Attached to line, not the whole describe.
+// pool holds the run's other artifacts for resolving the subject digest
+// to a name and URI; it may be nil.
+func (d *Details) fillManifestDetails(clis *cli.Clients, ns, saName string, pool []*pipelinev1.Artifact) {
+	var val *pipelinev1.ArtifactValue
+	for i := range d.Values {
+		if d.Values[i].Ref != nil {
+			val = &d.Values[i]
+			break
+		}
+	}
+	if val == nil {
+		return // inline or reference: no manifest to describe
+	}
+
+	details, err := fetchManifestDetails(*val, artifactKeychain(clis.Kube, ns, saName))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: failed to fetch manifest details for artifact %q: %v\n", d.Name, err)
+		return
+	}
+	if details == nil {
+		return
+	}
+	if len(details.Annotations) > 0 {
+		d.Annotations = details.Annotations
+	}
+	if details.Subject != nil {
+		d.AttachedTo = resolveSubject(details.Subject.Digest, pool)
+	}
+}
+
+// resolveSubject maps the manifest's subject digest onto a sibling
+// artifact from the same run — "Attached to: built-image (uri)" — or
+// falls back to the bare digest when no sibling matches.
+func resolveSubject(subjectDigest string, pool []*pipelinev1.Artifact) *AttachedRef {
+	for _, art := range pool {
+		if art == nil {
+			continue
+		}
+		for _, v := range art.Values {
+			if digestMapHas(v.Digest, subjectDigest) ||
+				(v.Uri != "" && strings.HasSuffix(v.Uri, "@"+subjectDigest)) {
+				return &AttachedRef{Name: art.Name, URI: v.Uri}
+			}
+		}
+	}
+	return &AttachedRef{Name: subjectDigest}
+}
+
+// digestMapHas reports whether a digest map contains the wanted digest.
+func digestMapHas(digests map[pipelinev1.Algorithm]string, want string) bool {
+	for _, hex := range digests {
+		if hex == want || "sha256:"+hex == want {
+			return true
+		}
+	}
+	return false
+}
+
+// artifactPool collects the artifacts of a run — pipeline-level outputs
+// plus every child TaskRun's outputs — for subject resolution.
+func artifactPool(pr *pipelinev1.PipelineRun, children []*childTaskRun) []*pipelinev1.Artifact {
+	var pool []*pipelinev1.Artifact
+	if pr != nil && pr.Status.Artifacts != nil {
+		for i := range pr.Status.Artifacts.Outputs {
+			pool = append(pool, &pr.Status.Artifacts.Outputs[i])
+		}
+	}
+	for _, c := range children {
+		if c.tr.Status.Artifacts == nil {
+			continue
+		}
+		for i := range c.tr.Status.Artifacts.Outputs {
+			pool = append(pool, &c.tr.Status.Artifacts.Outputs[i])
+		}
+	}
+	return pool
+}
+
+// serviceAccountOf returns the service account of the producing TaskRun
+// among the children, falling back to the default account name.
+func serviceAccountOf(children []*childTaskRun, taskRun string) string {
+	for _, c := range children {
+		if c.tr.Name == taskRun && c.tr.Spec.ServiceAccountName != "" {
+			return c.tr.Spec.ServiceAccountName
+		}
+	}
+	return "default"
 }
 
 // valuesOverlap reports whether any value of as matches any of bs on URI

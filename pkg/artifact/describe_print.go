@@ -54,6 +54,23 @@ func PrintDetails(w io.Writer, d *Details) error {
 		printValue(w, v)
 	}
 
+	if len(d.Annotations) > 0 {
+		fmt.Fprintln(w)
+		fmt.Fprintln(w, "OCI Manifest Annotations:")
+		keys := make([]string, 0, len(d.Annotations))
+		width := 0
+		for k := range d.Annotations {
+			keys = append(keys, k)
+			if l := len(k) + 1; l > width {
+				width = l
+			}
+		}
+		sort.Strings(keys) // stable output for goldens
+		for _, k := range keys {
+			fmt.Fprintf(w, "  %-*s %s\n", width, k+":", d.Annotations[k])
+		}
+	}
+
 	if len(d.Consumers) > 0 {
 		fmt.Fprintln(w)
 		fmt.Fprintln(w, "Consumed by:")
@@ -64,6 +81,13 @@ func PrintDetails(w io.Writer, d *Details) error {
 
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, referrersHint)
+	if d.AttachedTo != nil {
+		if d.AttachedTo.URI != "" {
+			fmt.Fprintf(w, "  Attached to: %s (%s)\n", d.AttachedTo.Name, d.AttachedTo.URI)
+		} else {
+			fmt.Fprintf(w, "  Attached to: %s\n", d.AttachedTo.Name)
+		}
+	}
 	return nil
 }
 
