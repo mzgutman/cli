@@ -108,13 +108,28 @@ func DescribePipelineRun(clis *cli.Clients, ns, prName, name string) (*Details, 
 			}
 		}
 	}
-	if output == nil {
-		return nil, notFoundError(name, prName, availableOutputs(pr))
-	}
 
 	children, err := childTaskRuns(clis, ns, pr)
 	if err != nil {
 		return nil, err
+	}
+
+	if output == nil {
+		// A failed or still-running PipelineRun never aggregates
+		// pipeline-level status.artifacts.outputs — only the child
+		// TaskRuns that finished recorded their own. When nothing was
+		// aggregated, fall back to the children's outputs; their
+		// task-level names are all that exists for such a run. A
+		// completed run keeps the explicit pipeline-level contract.
+		avail := availableOutputs(pr, nil)
+		if pr.Status.Artifacts == nil || len(pr.Status.Artifacts.Outputs) == 0 {
+			if d := describeFromChildren(clis, ns, pr, children, name); d != nil {
+				return d, nil
+			}
+			// suggest only names this mode can actually resolve
+			avail = availableOutputs(pr, children)
+		}
+		return nil, notFoundError(name, prName, avail)
 	}
 
 	producer := findProducer(children, output)
@@ -283,6 +298,23 @@ func describeFromOutput(clis *cli.Clients, ns string, pr *pipelinev1.PipelineRun
 	d.classify()
 	d.fillManifestDetails(clis, ns, serviceAccountOf(children, d.TaskRun), artifactPool(pr, children))
 	return d
+}
+
+// describeFromChildren serves the failed/incomplete-run fallback: the
+// pipeline-level outputs were never aggregated, so match the name against
+// the children's own recorded outputs.
+func describeFromChildren(clis *cli.Clients, ns string, pr *pipelinev1.PipelineRun, children []*childTaskRun, name string) *Details {
+	for _, c := range children {
+		if c.tr.Status.Artifacts == nil {
+			continue
+		}
+		for i := range c.tr.Status.Artifacts.Outputs {
+			if c.tr.Status.Artifacts.Outputs[i].Name == name {
+				return describeFromOutput(clis, ns, pr, children, &c.tr.Status.Artifacts.Outputs[i], name)
+			}
+		}
+	}
+	return nil
 }
 
 // childTaskRun pairs a child TaskRun with its pipeline task name.
@@ -621,11 +653,29 @@ func notFoundError(name, prName string, available []string) error {
 		name, prName, strings.Join(available, ", "))
 }
 
-func availableOutputs(pr *pipelinev1.PipelineRun) []string {
+// availableOutputs lists the names a describe could have matched: the
+// pipeline-level outputs first, then any child TaskRun outputs not
+// already listed — a failed run has only the latter.
+func availableOutputs(pr *pipelinev1.PipelineRun, children []*childTaskRun) []string {
 	var names []string
+	seen := map[string]bool{}
+	add := func(n string) {
+		if n != "" && !seen[n] {
+			seen[n] = true
+			names = append(names, n)
+		}
+	}
 	if pr.Status.Artifacts != nil {
 		for _, output := range pr.Status.Artifacts.Outputs {
-			names = append(names, output.Name)
+			add(output.Name)
+		}
+	}
+	for _, c := range children {
+		if c.tr.Status.Artifacts == nil {
+			continue
+		}
+		for _, output := range c.tr.Status.Artifacts.Outputs {
+			add(output.Name)
 		}
 	}
 	return names

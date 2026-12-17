@@ -594,3 +594,95 @@ func TestResolveSubject(t *testing.T) {
 		t.Errorf("digest fallback: got %+v", got)
 	}
 }
+
+// TestDescribePipelineRunFailedRunFallback pins the fallback: a failed or
+// running PipelineRun never aggregates pipeline-level outputs, so describe
+// resolves through the children's own recorded outputs instead — while a
+// completed run keeps the explicit pipeline-level-name contract.
+func TestDescribePipelineRunFailedRunFallback(t *testing.T) {
+	const sha = "02e1e53cb18fea19698bdc6c2cd4381bb0b1a046"
+
+	// failed run: no pipeline-level artifacts, the child recorded output
+	failedPR := &pipelinev1.PipelineRun{
+		ObjectMeta: metav1.ObjectMeta{Name: "pr-failed", Namespace: "ns",
+			CreationTimestamp: metav1.Time{Time: time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)}},
+		Status: pipelinev1.PipelineRunStatus{
+			PipelineRunStatusFields: pipelinev1.PipelineRunStatusFields{
+				PipelineSpec: &pipelinev1.PipelineSpec{
+					Tasks: []pipelinev1.PipelineTask{{
+						Name: "clone",
+						TaskSpec: &pipelinev1.EmbeddedTask{TaskSpec: pipelinev1.TaskSpec{
+							Artifacts: &pipelinev1.ArtifactDeclarations{
+								Outputs: []pipelinev1.ArtifactDeclaration{{Name: "source", Type: pipelinev1.ArtifactTypeContent}},
+							},
+						}},
+					}},
+				},
+				ChildReferences: []pipelinev1.ChildStatusReference{
+					{Name: "pr-failed-clone", PipelineTaskName: "clone", Kind: "TaskRun"},
+				},
+				// Artifacts nil: never aggregated
+			},
+		},
+	}
+	failedTR := &pipelinev1.TaskRun{
+		ObjectMeta: metav1.ObjectMeta{Name: "pr-failed-clone", Namespace: "ns", Labels: labels("pr-failed", "clone")},
+		Status: pipelinev1.TaskRunStatus{
+			TaskRunStatusFields: pipelinev1.TaskRunStatusFields{
+				Artifacts: artifacts(nil, []pipelinev1.Artifact{
+					{Name: "source", Values: []pipelinev1.ArtifactValue{inlineValue(sha, "H4sIAAAA...", 134)}},
+				}),
+			},
+		},
+	}
+
+	p := seed(t, pipelinetest.Data{PipelineRuns: []*pipelinev1.PipelineRun{failedPR}, TaskRuns: []*pipelinev1.TaskRun{failedTR}})
+	clis, _ := p.Clients()
+
+	d, err := DescribePipelineRun(clis, "ns", "pr-failed", "source")
+	if err != nil {
+		t.Fatalf("failed-run fallback: %v", err)
+	}
+	if d.Name != "source" || d.Task != "clone" || d.TaskRun != "pr-failed-clone" {
+		t.Errorf("fallback details: name=%q task=%q taskrun=%q", d.Name, d.Task, d.TaskRun)
+	}
+	if d.Backend != "inline" {
+		t.Errorf("backend: got %q", d.Backend)
+	}
+
+	// missing name in a failed run: the suggestion lists the children's names
+	_, err = DescribePipelineRun(clis, "ns", "pr-failed", "nope")
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	want := `failed to find artifact "nope" in pipelinerun "pr-failed": available artifacts: source`
+	if err.Error() != want {
+		t.Errorf("error: got %q, want %q", err.Error(), want)
+	}
+
+	// completed run: the explicit contract holds — a task-level name that
+	// the pipeline renamed is NOT reachable through --pipelinerun
+	renamed := buildAndTest("pr-renamed")
+	for i := range renamed.PipelineRuns[0].Status.PipelineSpec.Artifacts.Outputs {
+		renamed.PipelineRuns[0].Status.PipelineSpec.Artifacts.Outputs[i] = pipelinev1.PipelineArtifactOutput{
+			Name: "src", From: "tasks.git-clone.outputs.source",
+		}
+	}
+	renamed.PipelineRuns[0].Status.Artifacts.Outputs[0].Name = "src"
+	// the children keep the task-level "source" output — the union of
+	// buildAndTest's own children
+
+	p2 := seed(t, renamed)
+	clis2, _ := p2.Clients()
+
+	if _, err := DescribePipelineRun(clis2, "ns", "pr-renamed", "source"); err == nil {
+		t.Error("completed run must not resolve the task-level name")
+	}
+	d, err = DescribePipelineRun(clis2, "ns", "pr-renamed", "src")
+	if err != nil {
+		t.Fatalf("pipeline-level name on completed run: %v", err)
+	}
+	if d.DeclaredName != "source" {
+		t.Errorf("declared name: got %q", d.DeclaredName)
+	}
+}
