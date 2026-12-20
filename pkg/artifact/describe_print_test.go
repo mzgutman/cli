@@ -16,6 +16,7 @@ package artifact
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 	"time"
 
@@ -149,4 +150,30 @@ func TestPrintDetailsList(t *testing.T) {
 		t.Fatalf("print: %v", err)
 	}
 	golden.Assert(t, buf.String(), "describe-fanout.golden")
+}
+
+// TestPrintDetailsReferenceSize pins the no-size rendering agreed with
+// product: reference artifacts record no size in status (the platform
+// never sees their content), so the Size line prints "-" instead of a
+// misleading "0 B".
+func TestPrintDetailsReferenceSize(t *testing.T) {
+	d := &Details{
+		Name:    "image",
+		Type:    "reference",
+		Subject: true,
+		Backend: "reference",
+		Values: []pipelinev1.ArtifactValue{{
+			Uri:    "registry.example.com/my-app@sha256:2222222222222222222222222222222222222222222222222222222222222222",
+			Digest: map[pipelinev1.Algorithm]string{"sha256": "2222222222222222222222222222222222222222222222222222222222222222"},
+		}},
+	}
+
+	var buf bytes.Buffer
+	if err := PrintDetails(&buf, d); err != nil {
+		t.Fatalf("print: %v", err)
+	}
+	out := buf.String()
+	if !strings.Contains(out, "Size:         -") {
+		t.Errorf("expected \"Size:         -\" for a sizeless reference artifact, got:\n%s", out)
+	}
 }
