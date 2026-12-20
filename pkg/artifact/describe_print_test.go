@@ -152,12 +152,13 @@ func TestPrintDetailsList(t *testing.T) {
 	golden.Assert(t, buf.String(), "describe-fanout.golden")
 }
 
-// TestPrintDetailsReferenceSize pins the no-size rendering agreed with
-// product: reference artifacts record no size in status (the platform
-// never sees their content), so the Size line prints "-" instead of a
-// misleading "0 B".
+// TestPrintDetailsReferenceSize pins the Size rendering contract agreed
+// with product: reference artifacts record no size in status (the
+// platform never sees their content), so they print "-"; content
+// artifacts always record a size, so a zero there is an anomaly that
+// keeps printing "0 B" to stay visible.
 func TestPrintDetailsReferenceSize(t *testing.T) {
-	d := &Details{
+	reference := &Details{
 		Name:    "image",
 		Type:    "reference",
 		Subject: true,
@@ -169,11 +170,21 @@ func TestPrintDetailsReferenceSize(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	if err := PrintDetails(&buf, d); err != nil {
+	if err := PrintDetails(&buf, reference); err != nil {
 		t.Fatalf("print: %v", err)
 	}
-	out := buf.String()
-	if !strings.Contains(out, "Size:         -") {
-		t.Errorf("expected \"Size:         -\" for a sizeless reference artifact, got:\n%s", out)
+	if out := buf.String(); !strings.Contains(out, "Size:         -") {
+		t.Errorf("expected \"Size:         -\" for a reference artifact, got:\n%s", out)
+	}
+
+	// a content artifact with a zero size is anomalous, not absent —
+	// keep "0 B" so the issue surfaces
+	anomalous := &Details{Name: "source", Type: "content", Backend: "inline"}
+	buf.Reset()
+	if err := PrintDetails(&buf, anomalous); err != nil {
+		t.Fatalf("print: %v", err)
+	}
+	if out := buf.String(); !strings.Contains(out, "Size:         0 B") {
+		t.Errorf("expected \"Size:         0 B\" for a sizeless content artifact, got:\n%s", out)
 	}
 }

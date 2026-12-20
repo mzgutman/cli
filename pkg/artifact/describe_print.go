@@ -44,12 +44,13 @@ func PrintDetails(w io.Writer, d *Details) error {
 	printField(w, "Subject:", yesNo(d.Subject))
 	printField(w, "Backend:", d.Backend)
 	// Reference artifacts record no size in status — the platform never
-	// sees their content. "-" marks the absence (agreed with Savita)
-	// rather than a misleading "0 B".
-	if d.Size > 0 {
-		printField(w, "Size:", humanSize(d.Size))
-	} else {
+	// sees their content — so "-" marks the absence (agreed with
+	// product). Content artifacts always record a size: a zero there is
+	// an anomaly and keeps printing "0 B" so it stays visible.
+	if d.Backend == "reference" {
 		printField(w, "Size:", "-")
+	} else {
+		printField(w, "Size:", humanSize(d.Size))
 	}
 	if d.MediaType != "" {
 		printField(w, "Content Type:", d.MediaType)
