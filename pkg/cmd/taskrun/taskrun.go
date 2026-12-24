@@ -18,6 +18,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/tektoncd/cli/pkg/cli"
 	"github.com/tektoncd/cli/pkg/cli/prerun"
+	"github.com/tektoncd/cli/pkg/cmd/artifact"
 	"github.com/tektoncd/cli/pkg/flags"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
@@ -38,6 +39,7 @@ func Command(p cli.Params) *cobra.Command {
 
 	flags.AddTektonOptions(cmd)
 	cmd.AddCommand(
+		artifact.TaskRunCommand(p),
 		listCommand(p),
 		logCommand(p),
 		deleteCommand(p),

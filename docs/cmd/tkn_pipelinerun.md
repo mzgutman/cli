@@ -27,6 +27,7 @@ Manage PipelineRuns
 ### SEE ALSO
 
 * [tkn](tkn.md)	 - CLI for tekton pipelines
+* [tkn pipelinerun artifact](tkn_pipelinerun_artifact.md)	 - Manage Tekton Artifacts for a PipelineRun
 * [tkn pipelinerun cancel](tkn_pipelinerun_cancel.md)	 - Cancel a PipelineRun in a namespace
 * [tkn pipelinerun delete](tkn_pipelinerun_delete.md)	 - Delete PipelineRuns in a namespace
 * [tkn pipelinerun describe](tkn_pipelinerun_describe.md)	 - Describe a PipelineRun in a namespace

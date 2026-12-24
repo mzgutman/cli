@@ -1,16 +1,16 @@
-## tkn artifact list
+## tkn taskrun artifact list
 
-List artifacts of a TaskRun or PipelineRun
+List artifacts from a TaskRun
 
 ### Usage
 
 ```
-tkn artifact list
+tkn taskrun artifact list
 ```
 
 ### Synopsis
 
-List artifacts of a TaskRun or PipelineRun
+List artifacts from a TaskRun
 
 ### Options
 
@@ -26,5 +26,5 @@ List artifacts of a TaskRun or PipelineRun
 
 ### SEE ALSO
 
-* [tkn artifact](tkn_artifact.md)	 - Manage Tekton Artifacts
+* [tkn taskrun artifact](tkn_taskrun_artifact.md)	 - Manage Tekton Artifacts for a TaskRun
 

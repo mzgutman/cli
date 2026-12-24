@@ -20,7 +20,6 @@ CLI for tekton pipelines
 
 ### SEE ALSO
 
-* [tkn artifact](tkn_artifact.md)	 - Manage Tekton Artifacts
 * [tkn bundle](tkn_bundle.md)	 - Manage Tekton Bundles
 * [tkn clustertriggerbinding](tkn_clustertriggerbinding.md)	 - Manage ClusterTriggerBindings
 * [tkn completion](tkn_completion.md)	 - Prints shell completion scripts

@@ -1,0 +1,40 @@
+Get the details of one artifact: name, type, producer, backend, values,
+consumers and referrers, for both the OCI and the inline storage backend.
+
+The artifact is selected by name. The scope is optional: --pipelinerun narrows the
+lookup to one PipelineRun; without it every PipelineRun of the namespace that
+produced an artifact with that name is described.
+
+Usage:
+tkn pipelinerun artifact describe [flags]
+
+EXPERIMENTAL:
+  tkn pipelinerun artifact describe is an experimental feature.
+  Experimental features provide early access to the project functionality. These
+  features may change between releases without warning, or can be removed from a
+  future release.
+
+
+Aliases:
+  describe, desc
+
+Examples:
+  Describe the source artifact of a PipelineRun:
+
+    tkn pipelinerun artifact describe source --pipelinerun build-and-test-pb4n4
+
+Describe an inline artifact:
+
+    tkn pipelinerun artifact describe test-results --pipelinerun build-and-test-pb4n4
+
+Describe every artifact named source in a namespace:
+
+    tkn pipelinerun artifact describe source -n my-namespace
+
+
+Flags:
+  -h, --help                 help for describe
+      --pipelinerun string   describe the artifact of this PipelineRun
+
+Global Flags:
+  -C, --no-color   disable coloring (default: false)

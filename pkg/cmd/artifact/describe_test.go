@@ -105,15 +105,27 @@ func seedDescribe(t *testing.T, data pipelinetest.Data) *test.Params {
 	return &test.Params{Tekton: cs.Pipeline, Kube: cs.Kube, Dynamic: dynamic}
 }
 
-// TestArtifactDescribeHelp verifies the rendered help: the description,
-// the selection model and the examples from the story.
-func TestArtifactDescribeHelp(t *testing.T) {
+// TestPipelineRunArtifactDescribeHelp verifies the rendered help of the
+// pipelinerun variant: the description, the selection model and the
+// examples from the story.
+func TestPipelineRunArtifactDescribeHelp(t *testing.T) {
 	p := &test.Params{}
 	root := cmd.Root(p)
 
-	out, err := test.ExecuteCommand(root, "artifact", "describe", "--help")
+	out, err := test.ExecuteCommand(root, "pipelinerun", "artifact", "describe", "--help")
 	assert.NilError(t, err)
-	golden.Assert(t, out, "describe-command.golden")
+	golden.Assert(t, out, "pipelinerun-artifact-describe-help.golden")
+}
+
+// TestTaskRunArtifactDescribeHelp verifies the taskrun mirror of the
+// describe help: the --taskrun scope flag and taskrun example paths.
+func TestTaskRunArtifactDescribeHelp(t *testing.T) {
+	p := &test.Params{}
+	root := cmd.Root(p)
+
+	out, err := test.ExecuteCommand(root, "taskrun", "artifact", "describe", "--help")
+	assert.NilError(t, err)
+	golden.Assert(t, out, "taskrun-artifact-describe-help.golden")
 }
 
 // TestArtifactDescribeRequiresClients is a regression test: describe reads
@@ -124,7 +136,7 @@ func TestArtifactDescribeRequiresClients(t *testing.T) {
 	p := &failingParams{Params: &test.Params{}}
 	root := cmd.Root(p)
 
-	_, err := test.ExecuteCommand(root, "artifact", "describe", "source")
+	_, err := test.ExecuteCommand(root, "pipelinerun", "artifact", "describe", "source")
 	assert.ErrorContains(t, err, "kubernetes client initialization failed")
 }
 
@@ -137,13 +149,13 @@ func TestArtifactDescribeValidation(t *testing.T) {
 	root := cmd.Root(p)
 
 	// no artifact name
-	_, err := test.ExecuteCommand(root, "artifact", "describe")
+	_, err := test.ExecuteCommand(root, "pipelinerun", "artifact", "describe")
 	assert.ErrorContains(t, err, "accepts one artifact name")
 
-	// conflicting scopes
-	_, err = test.ExecuteCommand(root, "artifact", "describe", "source",
-		"--pipelinerun", "pr", "--taskrun", "tr")
-	assert.ErrorContains(t, err, "mutually exclusive")
+	// the scope flag of the other parent is not registered
+	_, err = test.ExecuteCommand(root, "taskrun", "artifact", "describe", "source",
+		"--pipelinerun", "pr")
+	assert.ErrorContains(t, err, "unknown flag")
 }
 
 // TestArtifactDescribePipelineRun is the end-to-end command test for the
@@ -154,7 +166,7 @@ func TestArtifactDescribePipelineRun(t *testing.T) {
 	p := seedDescribe(t, describeFixture("build-and-test-pb4n4", time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)))
 	root := cmd.Root(p)
 
-	out, err := test.ExecuteCommand(root, "artifact", "describe", "source",
+	out, err := test.ExecuteCommand(root, "pipelinerun", "artifact", "describe", "source",
 		"--pipelinerun", "build-and-test-pb4n4", "-n", "ns")
 	assert.NilError(t, err)
 	golden.Assert(t, out, "describe-pipelinerun.golden")
@@ -167,7 +179,7 @@ func TestArtifactDescribeTaskRun(t *testing.T) {
 	p := seedDescribe(t, describeFixture("build-and-test-pb4n4", time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)))
 	root := cmd.Root(p)
 
-	out, err := test.ExecuteCommand(root, "artifact", "describe", "source",
+	out, err := test.ExecuteCommand(root, "taskrun", "artifact", "describe", "source",
 		"--taskrun", "build-and-test-pb4n4-git-clone", "-n", "ns")
 	assert.NilError(t, err)
 	golden.Assert(t, out, "describe-taskrun.golden")
@@ -186,7 +198,7 @@ func TestArtifactDescribeFanOut(t *testing.T) {
 	p := seedDescribe(t, data)
 	root := cmd.Root(p)
 
-	out, err := test.ExecuteCommand(root, "artifact", "describe", "source", "-n", "ns")
+	out, err := test.ExecuteCommand(root, "pipelinerun", "artifact", "describe", "source", "-n", "ns")
 	assert.NilError(t, err)
 	golden.Assert(t, out, "describe-fanout-command.golden")
 }
@@ -198,7 +210,7 @@ func TestArtifactDescribeNotFound(t *testing.T) {
 	p := seedDescribe(t, describeFixture("build-and-test-pb4n4", time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)))
 	root := cmd.Root(p)
 
-	out, err := test.ExecuteCommand(root, "artifact", "describe", "src",
+	out, err := test.ExecuteCommand(root, "pipelinerun", "artifact", "describe", "src",
 		"--pipelinerun", "build-and-test-pb4n4", "-n", "ns")
 	assert.ErrorContains(t, err, `failed to find artifact "src" in pipelinerun "build-and-test-pb4n4"`)
 	assert.ErrorContains(t, err, "available artifacts: source")

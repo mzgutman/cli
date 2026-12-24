@@ -27,6 +27,7 @@ Manage TaskRuns
 ### SEE ALSO
 
 * [tkn](tkn.md)	 - CLI for tekton pipelines
+* [tkn taskrun artifact](tkn_taskrun_artifact.md)	 - Manage Tekton Artifacts for a TaskRun
 * [tkn taskrun cancel](tkn_taskrun_cancel.md)	 - Cancel a TaskRun in a namespace
 * [tkn taskrun delete](tkn_taskrun_delete.md)	 - Delete TaskRuns in a namespace
 * [tkn taskrun describe](tkn_taskrun_describe.md)	 - Describe a TaskRun in a namespace

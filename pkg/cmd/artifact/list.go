@@ -16,16 +16,15 @@ package artifact
 
 import (
 	"github.com/spf13/cobra"
-	"github.com/tektoncd/cli/pkg/cli"
 )
 
-// listCommand lists the artifacts recorded on a PipelineRun or TaskRun.
+// listCommand lists the artifacts recorded on the parent resource.
 // Stub: registers the command with its one-line description so the parent
 // help view matches the design; the implementation lands with its own story.
-func listCommand(_ cli.Params) *cobra.Command {
+func listCommand(parent parent) *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
-		Short: "List artifacts of a TaskRun or PipelineRun",
+		Short: "List artifacts from a " + parent.resource,
 		// Stub behavior: print this command's help until the implementation
 		// lands with its own story. Being runnable also keeps the command an
 		// "Available Command" in the parent's help view.

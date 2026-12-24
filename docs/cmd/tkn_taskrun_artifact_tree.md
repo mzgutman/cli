@@ -1,11 +1,11 @@
-## tkn artifact tree
+## tkn taskrun artifact tree
 
 Show artifact dependency tree across pipeline tasks
 
 ### Usage
 
 ```
-tkn artifact tree
+tkn taskrun artifact tree
 ```
 
 ### Synopsis
@@ -26,5 +26,5 @@ Show artifact dependency tree across pipeline tasks
 
 ### SEE ALSO
 
-* [tkn artifact](tkn_artifact.md)	 - Manage Tekton Artifacts
+* [tkn taskrun artifact](tkn_taskrun_artifact.md)	 - Manage Tekton Artifacts for a TaskRun
 

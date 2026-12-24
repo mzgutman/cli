@@ -32,36 +32,45 @@ type describeOptions struct {
 
 // describeCommand shows the details of one artifact.
 //
-// Selection is explicit: an artifact name plus an optional scope,
-// --pipelinerun or --taskrun (mutually exclusive). Without a scope the
-// command describes every artifact with that name across the PipelineRuns
-// of the namespace — names such as "source" or "test-results" are
-// conventional and normally unique per run.
-func describeCommand(p cli.Params) *cobra.Command {
-	eg := `Describe the source artifact of a PipelineRun:
+// Selection is explicit: an artifact name plus an optional run scope. The
+// parent group determines the scope flag: --pipelinerun under
+// `tkn pipelinerun artifact`, --taskrun under `tkn taskrun artifact`.
+// Without a scope the command describes every artifact with that name
+// across the PipelineRuns of the namespace — names such as "source" or
+// "test-results" are conventional and normally unique per run.
+func describeCommand(p cli.Params, parent parent) *cobra.Command {
+	scopeFlag := "--" + parent.path
+	// Example run names: the pipelinerun examples scope to the PipelineRun,
+	// the taskrun ones to its producer/consumer TaskRuns.
+	sourceRun, resultsRun := "build-and-test-pb4n4", "build-and-test-pb4n4"
+	if parent.path == "taskrun" {
+		sourceRun, resultsRun = "build-and-test-pb4n4-git-clone", "build-and-test-pb4n4-run-tests"
+	}
+	eg := fmt.Sprintf(`Describe the source artifact of a %[1]s:
 
-    tkn artifact describe source --pipelinerun build-and-test-pb4n4
+    tkn %[2]s artifact describe source %[3]s %[4]s
 
 Describe an inline artifact:
 
-    tkn artifact describe test-results --pipelinerun build-and-test-pb4n4
+    tkn %[2]s artifact describe test-results %[3]s %[5]s
 
 Describe every artifact named source in a namespace:
 
-    tkn artifact describe source -n my-namespace
-`
+    tkn %[2]s artifact describe source -n my-namespace
+`, parent.resource, parent.path, scopeFlag, sourceRun, resultsRun)
+	long := fmt.Sprintf(`Get the details of one artifact: name, type, producer, backend, values,
+consumers and referrers, for both the OCI and the inline storage backend.
+
+The artifact is selected by name. The scope is optional: %s narrows the
+lookup to one %s; without it every PipelineRun of the namespace that
+produced an artifact with that name is described.`, scopeFlag, parent.resource)
+
 	opts := &describeOptions{params: p}
 	c := &cobra.Command{
 		Use:     "describe",
 		Aliases: []string{"desc"},
-		Short:   "Get the details of one artifact",
-		Long: "Get the details of one artifact: name, type, producer, " +
-			"backend, values, consumers and referrers, for both the OCI and " +
-			"the inline storage backend.\n\n" +
-			"The artifact is selected by name. The scope is optional: " +
-			"--pipelinerun or --taskrun narrow the lookup to one run; " +
-			"without a scope every PipelineRun of the namespace that " +
-			"produced an artifact with that name is described.",
+		Short:   "Show details of a specific artifact",
+		Long:    long,
 		Example: eg,
 		// Keep validation errors out of the usage dump; the errors are
 		// self-explanatory.
@@ -72,31 +81,34 @@ Describe every artifact named source in a namespace:
 			// No "kubernetes": "false": describe reads cluster state, so
 			// the pre-run must initialize the clients.
 		},
-		Args: func(cmd *cobra.Command, args []string) error {
+		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) != 1 {
 				return fmt.Errorf(
-					"accepts one artifact name, e.g. 'tkn artifact describe source --pipelinerun build-and-test-pb4n4'")
+					"accepts one artifact name, e.g. 'tkn %s artifact describe source %s %s'",
+					parent.path, scopeFlag, sourceRun)
 			}
 			opts.name = args[0]
-			if opts.pipelineRunName != "" && opts.taskRunName != "" {
-				return fmt.Errorf("--pipelinerun and --taskrun are mutually exclusive")
-			}
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return opts.run(cmd)
 		},
 	}
-	c.Flags().StringVar(&opts.pipelineRunName, "pipelinerun", "",
-		"describe the artifact of this PipelineRun")
-	c.Flags().StringVar(&opts.taskRunName, "taskrun", "",
-		"describe the artifact of this TaskRun")
+	switch parent.path {
+	case "pipelinerun":
+		c.Flags().StringVar(&opts.pipelineRunName, "pipelinerun", "",
+			"describe the artifact of this PipelineRun")
+	case "taskrun":
+		c.Flags().StringVar(&opts.taskRunName, "taskrun", "",
+			"describe the artifact of this TaskRun")
+	}
 	return c
 }
 
 // run assembles and prints the artifact details: the scope flags pick
 // the assembly mode (one PipelineRun, one TaskRun, or the namespace
-// fan-out) and the renderer prints the blocks.
+// fan-out) and the renderer prints the blocks. Only the parent's scope
+// flag is registered, so at most one of the two fields is ever set.
 func (o *describeOptions) run(cmd *cobra.Command) error {
 	out := cmd.OutOrStdout()
 

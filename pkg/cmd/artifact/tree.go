@@ -16,13 +16,12 @@ package artifact
 
 import (
 	"github.com/spf13/cobra"
-	"github.com/tektoncd/cli/pkg/cli"
 )
 
 // treeCommand shows the artifact dependency tree across pipeline tasks.
 // Stub: registers the command with its one-line description so the parent
 // help view matches the design; the implementation lands with its own story.
-func treeCommand(_ cli.Params) *cobra.Command {
+func treeCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "tree",
 		Short: "Show artifact dependency tree across pipeline tasks",
@@ -33,8 +32,9 @@ func treeCommand(_ cli.Params) *cobra.Command {
 			return cmd.Help()
 		},
 		Annotations: map[string]string{
-			"commandType": "main",
-			"kubernetes":  "false",
+			"commandType":  "main",
+			"experimental": "",
+			"kubernetes":   "false",
 		},
 	}
 }
