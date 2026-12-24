@@ -49,7 +49,7 @@ func TestPrintDetailsInline(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	if err := PrintDetails(&buf, d); err != nil {
+	if err := PrintDetails(&buf, "pipelinerun", d); err != nil {
 		t.Fatalf("print: %v", err)
 	}
 	golden.Assert(t, buf.String(), "describe-inline.golden")
@@ -76,7 +76,7 @@ func TestPrintDetailsOCI(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	if err := PrintDetails(&buf, d); err != nil {
+	if err := PrintDetails(&buf, "pipelinerun", d); err != nil {
 		t.Fatalf("print: %v", err)
 	}
 	golden.Assert(t, buf.String(), "describe-oci.golden")
@@ -119,7 +119,7 @@ func TestPrintDetailsReferrer(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	if err := PrintDetails(&buf, d); err != nil {
+	if err := PrintDetails(&buf, "pipelinerun", d); err != nil {
 		t.Fatalf("print: %v", err)
 	}
 	golden.Assert(t, buf.String(), "describe-referrer.golden")
@@ -146,7 +146,7 @@ func TestPrintDetailsList(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	if err := PrintDetailsList(&buf, details); err != nil {
+	if err := PrintDetailsList(&buf, "pipelinerun", details); err != nil {
 		t.Fatalf("print: %v", err)
 	}
 	golden.Assert(t, buf.String(), "describe-fanout.golden")
@@ -170,7 +170,7 @@ func TestPrintDetailsReferenceSize(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	if err := PrintDetails(&buf, reference); err != nil {
+	if err := PrintDetails(&buf, "pipelinerun", reference); err != nil {
 		t.Fatalf("print: %v", err)
 	}
 	if out := buf.String(); !strings.Contains(out, "Size:         -") {
@@ -181,7 +181,7 @@ func TestPrintDetailsReferenceSize(t *testing.T) {
 	// keep "0 B" so the issue surfaces
 	anomalous := &Details{Name: "source", Type: "content", Backend: "inline"}
 	buf.Reset()
-	if err := PrintDetails(&buf, anomalous); err != nil {
+	if err := PrintDetails(&buf, "taskrun", anomalous); err != nil {
 		t.Fatalf("print: %v", err)
 	}
 	if out := buf.String(); !strings.Contains(out, "Size:         0 B") {

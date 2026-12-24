@@ -19,5 +19,5 @@ OCI Manifest Annotations:
 Consumed by:
   - verify (input: provenance)
 
-Referrers:  (use 'tkn artifact referrers' to list)
+Referrers:  (use 'tkn pipelinerun artifact referrers' to list)
   Attached to: built-image (quay.io/repo/app@sha256:c9d3dd749d41a1fae4a8c7e63b9e5d60f1f5aa8b)

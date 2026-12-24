@@ -91,7 +91,7 @@ produced an artifact with that name is described.`, scopeFlag, parent.resource)
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return opts.run(cmd)
+			return opts.run(cmd, parent)
 		},
 	}
 	switch parent.path {
@@ -108,8 +108,9 @@ produced an artifact with that name is described.`, scopeFlag, parent.resource)
 // run assembles and prints the artifact details: the scope flags pick
 // the assembly mode (one PipelineRun, one TaskRun, or the namespace
 // fan-out) and the renderer prints the blocks. Only the parent's scope
-// flag is registered, so at most one of the two fields is ever set.
-func (o *describeOptions) run(cmd *cobra.Command) error {
+// flag is registered, so at most one of the two fields is ever set; the
+// parent names the invoked resource command for the referrers hint.
+func (o *describeOptions) run(cmd *cobra.Command, parent parent) error {
 	out := cmd.OutOrStdout()
 
 	clis, err := o.params.Clients()
@@ -124,18 +125,18 @@ func (o *describeOptions) run(cmd *cobra.Command) error {
 		if err != nil {
 			return err
 		}
-		return artifact.PrintDetails(out, d)
+		return artifact.PrintDetails(out, parent.path, d)
 	case o.taskRunName != "":
 		d, err := artifact.DescribeTaskRun(clis, ns, o.taskRunName, o.name)
 		if err != nil {
 			return err
 		}
-		return artifact.PrintDetails(out, d)
+		return artifact.PrintDetails(out, parent.path, d)
 	default:
 		details, err := artifact.DescribeNamespace(clis, ns, o.name)
 		if err != nil {
 			return err
 		}
-		return artifact.PrintDetailsList(out, details)
+		return artifact.PrintDetailsList(out, parent.path, details)
 	}
 }

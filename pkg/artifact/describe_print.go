@@ -26,14 +26,18 @@ import (
 // "Content Type: " both end at column 14.
 const labelWidth = 14
 
-// referrersHint is printed verbatim from the story; the referrers list
-// itself is its own command.
-const referrersHint = "Referrers:  (use 'tkn artifact referrers' to list)"
+// referrersHint returns the pointer line to the referrers command under
+// the parent the user invoked ("pipelinerun" or "taskrun"); the referrers
+// list itself is its own command.
+func referrersHint(parentCmd string) string {
+	return fmt.Sprintf("Referrers:  (use 'tkn %s artifact referrers' to list)", parentCmd)
+}
 
-// PrintDetails renders one Details block in the story's format. The OCI
-// manifest annotations section and the referrers attachment line land
-// with the registry-fetch follow-up.
-func PrintDetails(w io.Writer, d *Details) error {
+// PrintDetails renders one Details block in the story's format. parentCmd
+// is the parent resource command ("pipelinerun"/"taskrun") used in the
+// referrers hint. The OCI manifest annotations section and the referrers
+// attachment line land with the registry-fetch follow-up.
+func PrintDetails(w io.Writer, parentCmd string, d *Details) error {
 	printField(w, "Name:", d.Name)
 	printField(w, "Type:", d.Type)
 	if d.Task != "" {
@@ -88,7 +92,7 @@ func PrintDetails(w io.Writer, d *Details) error {
 	}
 
 	fmt.Fprintln(w)
-	fmt.Fprintln(w, referrersHint)
+	fmt.Fprintln(w, referrersHint(parentCmd))
 	if d.AttachedTo != nil {
 		if d.AttachedTo.URI != "" {
 			fmt.Fprintf(w, "  Attached to: %s (%s)\n", d.AttachedTo.Name, d.AttachedTo.URI)
@@ -101,13 +105,15 @@ func PrintDetails(w io.Writer, d *Details) error {
 
 // PrintDetailsList renders the namespace fan-out: one block per match,
 // each preceded by its PipelineRun so the output stays unambiguous.
-func PrintDetailsList(w io.Writer, details []*Details) error {
+// parentCmd is the parent resource command ("pipelinerun"/"taskrun") used
+// in the referrers hint.
+func PrintDetailsList(w io.Writer, parentCmd string, details []*Details) error {
 	for i, d := range details {
 		if i > 0 {
 			fmt.Fprintln(w)
 		}
 		fmt.Fprintf(w, "PipelineRun: %s\n", d.PipelineRun)
-		if err := PrintDetails(w, d); err != nil {
+		if err := PrintDetails(w, parentCmd, d); err != nil {
 			return err
 		}
 	}

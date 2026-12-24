@@ -14,7 +14,7 @@ Values:
 Consumed by:
   - build-image (input: source)
 
-Referrers:  (use 'tkn artifact referrers' to list)
+Referrers:  (use 'tkn pipelinerun artifact referrers' to list)
 
 PipelineRun: build-and-test-pb4n4
 Name:         source
@@ -32,4 +32,4 @@ Values:
 Consumed by:
   - build-image (input: source)
 
-Referrers:  (use 'tkn artifact referrers' to list)
+Referrers:  (use 'tkn pipelinerun artifact referrers' to list)

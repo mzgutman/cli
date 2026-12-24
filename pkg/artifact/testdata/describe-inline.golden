@@ -13,4 +13,4 @@ Values:
 Consumed by:
   - build-image (input: source)
 
-Referrers:  (use 'tkn artifact referrers' to list)
+Referrers:  (use 'tkn pipelinerun artifact referrers' to list)

@@ -18,4 +18,4 @@ OCI Manifest Annotations:
   dev.tekton.artifact/pipelinerun: build-and-test-pb4n4
   dev.tekton.artifact/taskrun:     build-and-test-pb4n4-build-image
 
-Referrers:  (use 'tkn artifact referrers' to list)
+Referrers:  (use 'tkn pipelinerun artifact referrers' to list)
