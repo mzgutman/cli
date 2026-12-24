@@ -1,0 +1,5 @@
+*Warning*: This is an experimental command, its usage and behavior can change in the next release(s)
+PIPELINERUN            NAME          TYPE        SIZE     SUBJECT   TASK          LOCATION
+build-and-test-pb4n4   source        content     113 KB   -         git-clone     oci://registry.local/source@sha256:def456
+build-and-test-pb4n4   built-image   reference   -        ✓         build-image   gcr.io/foo/bar@sha256:abc123
+build-and-test-pb4n4   images        content     256 B    -         build-image   -

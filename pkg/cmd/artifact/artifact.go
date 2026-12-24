@@ -87,7 +87,7 @@ func command(p cli.Params, parent parent) *cobra.Command {
 	_ = cmd.PersistentFlags().MarkHidden("kubeconfig")
 	_ = cmd.PersistentFlags().MarkHidden("namespace")
 	cmd.AddCommand(
-		listCommand(parent),
+		listCommand(p, parent),
 		describeCommand(p, parent),
 		downloadCommand(),
 		treeCommand(),

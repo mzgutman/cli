@@ -1,0 +1,5 @@
+*Warning*: This is an experimental command, its usage and behavior can change in the next release(s)
+NAME          TYPE        SIZE     SUBJECT   TASK          MEDIA TYPE         LOCATION
+source        content     113 KB   -         git-clone     application/json   oci://registry.local/source@sha256:def456
+built-image   reference   -        ✓         build-image   -                  gcr.io/foo/bar@sha256:abc123
+images        content     256 B    -         build-image   application/json   -

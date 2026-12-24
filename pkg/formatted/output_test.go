@@ -42,6 +42,26 @@ func TestIsStructured(t *testing.T) {
 	}
 }
 
+func TestPrintNDJSON(t *testing.T) {
+	type item struct {
+		Name string `json:"name"`
+	}
+
+	t.Run("multiple items", func(t *testing.T) {
+		buf := &bytes.Buffer{}
+		err := PrintNDJSON(buf, []item{{Name: "a"}, {Name: "b"}})
+		assert.NilError(t, err)
+		assert.Equal(t, buf.String(), "{\"name\":\"a\"}\n{\"name\":\"b\"}\n")
+	})
+
+	t.Run("empty slice", func(t *testing.T) {
+		buf := &bytes.Buffer{}
+		err := PrintNDJSON(buf, []item{})
+		assert.NilError(t, err)
+		assert.Equal(t, buf.String(), "")
+	})
+}
+
 func TestPrintStructuredOutput(t *testing.T) {
 	tests := []struct {
 		name    string

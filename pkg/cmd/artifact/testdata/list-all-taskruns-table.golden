@@ -1,0 +1,5 @@
+*Warning*: This is an experimental command, its usage and behavior can change in the next release(s)
+TASKRUN                            NAME          TYPE        SIZE     SUBJECT   TASK                               LOCATION
+build-and-test-pb4n4-build-image   built-image   reference   -        ✓         build-and-test-pb4n4-build-image   gcr.io/foo/bar@sha256:abc123
+build-and-test-pb4n4-build-image   images        content     256 B    -         build-and-test-pb4n4-build-image   -
+build-and-test-pb4n4-git-clone     source        content     113 KB   -         build-and-test-pb4n4-git-clone     oci://registry.local/source@sha256:def456

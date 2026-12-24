@@ -15,19 +15,101 @@ tkn\-taskrun\-artifact\-list \- List artifacts from a TaskRun
 
 .SH DESCRIPTION
 .PP
-List artifacts from a TaskRun
+List the artifacts recorded on a TaskRun, or on every TaskRun in a namespace.
 
 
 .SH OPTIONS
 .PP
+\fB\-A\fP, \fB\-\-all\-namespaces\fP[=false]
+    search the TaskRun across all namespaces
+
+.PP
 \fB\-h\fP, \fB\-\-help\fP[=false]
     help for list
+
+.PP
+\fB\-\-no\-headers\fP[=false]
+    do not print column headers with output (default print column headers with output)
+
+.PP
+\fB\-o\fP, \fB\-\-output\fP=""
+    Output format. One of: json|ndjson|wide
+
+.PP
+\fB\-\-taskrun\fP=""
+    List artifacts produced by this TaskRun
+
+.PP
+\fB\-\-type\fP=""
+    Filter by artifact type. One of: content|reference
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS
 .PP
 \fB\-C\fP, \fB\-\-no\-color\fP[=false]
     disable coloring (default: false)
+
+
+.SH EXAMPLE
+.PP
+List all artifacts from a TaskRun:
+
+.PP
+.RS
+
+.nf
+tkn taskrun artifact list \-\-taskrun build\-and\-test\-pb4n4\-build\-image
+
+.fi
+.RE
+
+.PP
+Filter by type ('content' or 'reference'):
+
+.PP
+.RS
+
+.nf
+tkn taskrun artifact list \-\-taskrun build\-and\-test\-pb4n4\-build\-image \-\-type content
+
+.fi
+.RE
+
+.PP
+List all artifacts for all TaskRuns in the current namespace:
+
+.PP
+.RS
+
+.nf
+tkn taskrun artifact list
+
+.fi
+.RE
+
+.PP
+List all artifacts for all TaskRuns in the given namespace:
+
+.PP
+.RS
+
+.nf
+tkn taskrun artifact list \-\-namespace my\-namespace
+
+.fi
+.RE
+
+.PP
+List all artifacts for all TaskRuns across every namespace:
+
+.PP
+.RS
+
+.nf
+tkn taskrun artifact list \-\-all\-namespaces
+
+.fi
+.RE
 
 
 .SH SEE ALSO

@@ -93,8 +93,9 @@ func (p *failingParams) Clients(_ ...*rest.Config) (*cli.Clients, error) {
 // stubs, so they must not require client initialization — `tkn pipelinerun
 // artifact` prints its help even on a machine without a kubeconfig (the
 // "kubernetes": "false" annotation skips the pre-run's p.Clients() call,
-// mirroring the bundle precedent). describe is implemented and therefore
-// NOT in this list: it initializes clients (see describe_test.go).
+// mirroring the bundle precedent). describe and list are implemented and
+// therefore NOT in this list: they initialize clients (see
+// describe_test.go and list_test.go).
 func TestArtifactCommandsWithoutKubernetesClients(t *testing.T) {
 	p := &failingParams{Params: &test.Params{}}
 	root := cmd.Root(p)
@@ -106,11 +107,9 @@ func TestArtifactCommandsWithoutKubernetesClients(t *testing.T) {
 	}
 
 	stubs := [][]string{
-		{"pipelinerun", "artifact", "list"},
 		{"pipelinerun", "artifact", "download"},
 		{"pipelinerun", "artifact", "tree"},
 		{"pipelinerun", "artifact", "referrers"},
-		{"taskrun", "artifact", "list"},
 		{"taskrun", "artifact", "download"},
 		{"taskrun", "artifact", "tree"},
 		{"taskrun", "artifact", "referrers"},
